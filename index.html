@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>搶醫院遊戲</title>
+  <style>
+    :root {
+      --ink: #17202a;
+      --muted: #637083;
+      --line: #d8dde5;
+      --soft: #f5f7fa;
+      --panel: #ffffff;
+      --brand: #1f6feb;
+      --brand-dark: #164c9d;
+      --central: #0f766e;
+      --chain: #8a4b12;
+      --danger: #b42318;
+      --ok: #15803d;
+      --locked: #eef1f5;
+      --shadow: 0 18px 48px rgba(25, 38, 60, .12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+      background:
+        linear-gradient(180deg, rgba(245, 248, 252, .92), rgba(236, 241, 247, .92)),
+        repeating-linear-gradient(135deg, rgba(31, 111, 235, .05) 0 12px, transparent 12px 34px);
+    }
+
+    button, input { font: inherit; }
+
+    .app {
+      width: min(1440px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 32px;
+    }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 4px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 48px);
+      line-height: 1.05;
+    }
+
+    .sub {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .ghost,
+    .primary,
+    .phase-tab,
+    .hospital-btn {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease, background .12s ease, border-color .12s ease;
+    }
+
+    .ghost {
+      min-height: 38px;
+      padding: 8px 12px;
+      color: var(--ink);
+      background: #fff;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .primary {
+      min-height: 42px;
+      padding: 9px 16px;
+      color: #fff;
+      background: var(--brand);
+      border-color: var(--brand);
+      font-weight: 700;
+    }
+
+    .primary:disabled,
+    .ghost:disabled {
+      cursor: not-allowed;
+      opacity: .48;
+    }
+
+    .primary:not(:disabled):hover,
+    .ghost:not(:disabled):hover,
+    .hospital-btn:not(:disabled):hover,
+    .phase-tab:not(.active):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(25, 38, 60, .12);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) minmax(420px, 1fr) minmax(280px, 390px);
+      gap: 18px;
+      margin-top: 20px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 54px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .86);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .count-pill {
+      min-width: 44px;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: var(--muted);
+      background: var(--soft);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .player-list {
+      max-height: calc(100vh - 156px);
+      overflow: auto;
+    }
+
+    .player-row {
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #edf0f4;
+      background: #fff;
+    }
+
+    .player-row.current {
+      background: #eaf2ff;
+      border-left: 4px solid var(--brand);
+      padding-left: 10px;
+    }
+
+    .player-row.done { color: #536170; }
+
+    .rank {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--soft);
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .player-row.current .rank {
+      color: #fff;
+      background: var(--brand);
+    }
+
+    .name-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+      font-weight: 800;
+    }
+
+    .status {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .pick-line {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .stage {
+      display: grid;
+      gap: 18px;
+      padding: 18px;
+    }
+
+    .current-player {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffffff, #f9fbff);
+    }
+
+    .current-player h2 {
+      font-size: clamp(24px, 3vw, 34px);
+    }
+
+    .turn-note {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .progress-ring {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--brand) var(--turn-progress), #e8edf5 0);
+      position: relative;
+      font-weight: 900;
+      color: var(--brand-dark);
+    }
+
+    .progress-ring::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      background: #fff;
+    }
+
+    .progress-ring span {
+      position: relative;
+      font-size: 19px;
+    }
+
+    .slots {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .slot {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: #fff;
+    }
+
+    .slot.active {
+      border-color: var(--brand);
+      box-shadow: inset 0 0 0 1px var(--brand);
+    }
+
+    .slot.locked { background: var(--locked); }
+
+    .slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .slot-value {
+      min-height: 35px;
+      margin-top: 10px;
+      font-size: 23px;
+      font-weight: 900;
+      overflow-wrap: anywhere;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .tag.locked { color: #475569; background: #e4e8ef; }
+    .tag.central { color: #075e58; background: #d7f4ef; }
+    .tag.chain { color: #7a3b09; background: #ffe9cc; }
+    .tag.done { color: #12652f; background: #daf5e3; }
+
+    .phase-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .phase-tab {
+      min-height: 48px;
+      background: #fff;
+      color: var(--ink);
+      font-weight: 900;
+    }
+
+    .phase-tab.active {
+      color: #fff;
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .phase-tab:disabled {
+      cursor: not-allowed;
+      color: #7b8796;
+      background: #edf0f4;
+    }
+
+    .message {
+      min-height: 44px;
+      padding: 12px 14px;
+      border: 1px solid #d6e4ff;
+      border-radius: 8px;
+      background: #f0f6ff;
+      color: #1e3a69;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .hospital-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+      gap: 10px;
+    }
+
+    .hospital-btn {
+      min-height: 88px;
+      padding: 10px;
+      background: #fff;
+      text-align: left;
+      display: grid;
+      gap: 8px;
+      align-content: start;
+    }
+
+    .hospital-btn.central {
+      border-color: rgba(15, 118, 110, .42);
+      background: #effcf9;
+    }
+
+    .hospital-btn.chain {
+      border-color: rgba(138, 75, 18, .46);
+      background: #fff8ed;
+    }
+
+    .hospital-btn.selected {
+      color: #fff;
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .hospital-btn.selected .meta,
+    .hospital-btn.selected .mini-tag { color: rgba(255, 255, 255, .82); }
+
+    .hospital-btn:disabled {
+      cursor: not-allowed;
+      color: #8a94a3;
+      background: #eef1f5;
+      border-color: #d9dee7;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .hospital-title {
+      font-size: 17px;
+      font-weight: 900;
+      overflow-wrap: anywhere;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .mini-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-height: 22px;
+    }
+
+    .mini-tag {
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .72);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid rgba(0, 0, 0, .05);
+    }
+
+    .quota-list {
+      max-height: calc(100vh - 156px);
+      overflow: auto;
+    }
+
+    .quota-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      padding: 11px 14px;
+      border-bottom: 1px solid #edf0f4;
+      background: #fff;
+    }
+
+    .quota-row.empty {
+      color: #9aa4b2;
+      background: #f1f3f6;
+    }
+
+    .quota-name {
+      font-weight: 900;
+      overflow-wrap: anywhere;
+    }
+
+    .quota-special {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .quota-numbers {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quota-num {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      min-height: 34px;
+      border-radius: 8px;
+      background: var(--soft);
+      color: var(--ink);
+      font-weight: 900;
+      font-size: 13px;
+    }
+
+    .quota-num.zero {
+      color: #939daa;
+      background: #e7ebf0;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--line);
+      background: #fbfcfe;
+    }
+
+    .end-state {
+      display: none;
+      padding: 24px;
+      text-align: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .end-state.show { display: block; }
+
+    @media (max-width: 1120px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .player-list,
+      .quota-list {
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .app {
+        width: min(100% - 20px, 1440px);
+        padding-top: 14px;
+      }
+
+      header,
+      .current-player,
+      .slots {
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        align-items: start;
+      }
+
+      .top-actions {
+        justify-content: start;
+      }
+
+      .progress-ring {
+        width: 78px;
+        height: 78px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>搶醫院遊戲</h1>
+        <p class="sub">依選手順位完成第一階與第二階選填；固定選擇不可更改，名額與特殊規則即時更新。</p>
+      </div>
+      <div class="top-actions">
+        <a class="ghost" href="probability.html" title="查看聰明晟理想醫院機率">機率模型</a>
+        <a class="ghost" href="simulator.html" title="手動操作聰明晟模擬局">聰明晟模擬器</a>
+        <button class="ghost" id="backBtn" type="button" title="回到上一位選手">← 上一位</button>
+        <button class="ghost" id="clearCurrentBtn" type="button" title="清除目前選手可更改的選擇">清除本位</button>
+        <button class="ghost" id="resetBtn" type="button" title="重新開始全部選填">重新開始</button>
+        <button class="primary" id="nextBtn" type="button">下一位</button>
+      </div>
+    </header>
+
+    <section class="layout">
+      <aside class="panel">
+        <div class="panel-head">
+          <h2>選手順位</h2>
+          <span class="count-pill" id="playerCount"></span>
+        </div>
+        <div class="player-list" id="playerList"></div>
+      </aside>
+
+      <section class="panel">
+        <div class="stage" id="gameStage">
+          <div class="current-player">
+            <div>
+              <h2 id="currentName"></h2>
+              <div class="turn-note" id="turnNote"></div>
+            </div>
+            <div class="progress-ring" id="progressRing" style="--turn-progress: 0deg;">
+              <span id="progressText">0/2</span>
+            </div>
+          </div>
+
+          <div class="slots">
+            <button class="slot" id="slot1" type="button"></button>
+            <button class="slot" id="slot2" type="button"></button>
+          </div>
+
+          <div class="phase-tabs">
+            <button class="phase-tab" id="phase1Btn" type="button">第一階</button>
+            <button class="phase-tab" id="phase2Btn" type="button">第二階</button>
+          </div>
+
+          <div class="message" id="message"></div>
+          <div class="hospital-grid" id="hospitalGrid"></div>
+          <div class="end-state" id="endState">
+            <h2>全部選手都完成了</h2>
+            <p class="sub">名單已依目前結果更新，可以從左側檢查每一位選手的兩階醫院。</p>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-head">
+          <h2>醫院名額</h2>
+          <span class="count-pill" id="quotaCount"></span>
+        </div>
+        <div class="quota-list" id="quotaList"></div>
+        <div class="legend">
+          <span class="tag central">中部醫院</span>
+          <span class="tag chain">連鎖</span>
+          <span class="tag locked">已綁定</span>
+          <span class="tag done">已完成</span>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "hospital-draft-game-v1";
+
+    const hospitals = [
+      { name: "羅東", phase1: 2, phase2: 2, traits: [] },
+      { name: "基隆長庚", phase1: 1, phase2: 2, traits: [] },
+      { name: "台北長庚", phase1: 1, phase2: 1, traits: [] },
+      { name: "聯合仁愛", phase1: 1, phase2: 1, traits: [] },
+      { name: "聯合中興", phase1: 1, phase2: 1, traits: ["沒神經"] },
+      { name: "新竹國泰", phase1: 0, phase2: 1, traits: ["沒小兒心肺"] },
+      { name: "中港", phase1: 2, phase2: 2, traits: ["中部醫院"] },
+      { name: "平等", phase1: 2, phase2: 2, traits: ["中部醫院"] },
+      { name: "衛福台中", phase1: 1, phase2: 1, traits: ["中部醫院"] },
+      { name: "大里仁愛", phase1: 2, phase2: 2, traits: ["中部醫院"] },
+      { name: "台大", phase1: 2, phase2: 2, traits: ["中部醫院"] },
+      { name: "嘉長", phase1: 2, phase2: 2, traits: [] },
+      { name: "遊樂園", phase1: 1, phase2: 1, traits: [] },
+      { name: "南榮", phase1: 1, phase2: 1, traits: [] },
+      { name: "高民", phase1: 1, phase2: 1, traits: [] },
+      { name: "衛彰", phase1: 2, phase2: 2, traits: ["中部醫院"] },
+      { name: "烏日林新", phase1: 1, phase2: 1, traits: ["中部醫院"] },
+      { name: "新竹榮總", phase1: 2, phase2: 2, traits: [] },
+      { name: "光田", phase1: 4, phase2: 4, traits: ["連鎖"] }
+    ];
+
+    const initialPlayers = [
+      { name: "頭目伯君", fixed: { phase1: false, phase2: true }, picks: { phase1: "", phase2: "亞東" } },
+      { name: "213號人", fixed: { phase1: true, phase2: false }, picks: { phase1: "成大", phase2: "" } },
+      { name: "哲園", fixed: { phase1: true, phase2: false }, picks: { phase1: "高長", phase2: "" } },
+      { name: "103號人", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "126號人", fixed: { phase1: false, phase2: true }, picks: { phase1: "", phase2: "中國醫" }, blockedCentral: true },
+      { name: "236號人", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "外國人", fixed: { phase1: true, phase2: false }, picks: { phase1: "花慈", phase2: "" } },
+      { name: "老人", fixed: { phase1: true, phase2: false }, picks: { phase1: "成大", phase2: "" } },
+      { name: "108神秘人", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "三賤人33", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "三賤人25", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "三賤人34", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "飆車建元", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "胖學姊", fixed: { phase1: false, phase2: true }, picks: { phase1: "", phase2: "奇美" } },
+      { name: "223號人", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "張無忌", fixed: { phase1: false, phase2: true }, picks: { phase1: "", phase2: "中山" }, blockedCentral: true },
+      { name: "聰明晟", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "後面蝦冰", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } },
+      { name: "後面蟹醬", fixed: { phase1: false, phase2: false }, picks: { phase1: "", phase2: "" } }
+    ];
+
+    const hospitalByName = new Map(hospitals.map(hospital => [hospital.name, hospital]));
+    const state = loadState();
+
+    const els = {
+      playerCount: document.querySelector("#playerCount"),
+      playerList: document.querySelector("#playerList"),
+      quotaCount: document.querySelector("#quotaCount"),
+      quotaList: document.querySelector("#quotaList"),
+      currentName: document.querySelector("#currentName"),
+      turnNote: document.querySelector("#turnNote"),
+      progressRing: document.querySelector("#progressRing"),
+      progressText: document.querySelector("#progressText"),
+      slot1: document.querySelector("#slot1"),
+      slot2: document.querySelector("#slot2"),
+      phase1Btn: document.querySelector("#phase1Btn"),
+      phase2Btn: document.querySelector("#phase2Btn"),
+      message: document.querySelector("#message"),
+      hospitalGrid: document.querySelector("#hospitalGrid"),
+      endState: document.querySelector("#endState"),
+      backBtn: document.querySelector("#backBtn"),
+      clearCurrentBtn: document.querySelector("#clearCurrentBtn"),
+      resetBtn: document.querySelector("#resetBtn"),
+      nextBtn: document.querySelector("#nextBtn")
+    };
+
+    function loadState() {
+      const fresh = {
+        currentIndex: 0,
+        activePhase: "phase1",
+        players: structuredClone(initialPlayers)
+      };
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (!saved || saved.players?.length !== initialPlayers.length) return fresh;
+        return saved;
+      } catch {
+        return fresh;
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function isComplete(player) {
+      return Boolean(player.picks.phase1 && player.picks.phase2);
+    }
+
+    function stageLabel(phase) {
+      return phase === "phase1" ? "第一階" : "第二階";
+    }
+
+    function otherPhase(phase) {
+      return phase === "phase1" ? "phase2" : "phase1";
+    }
+
+    function hospitalTraits(name) {
+      return hospitalByName.get(name)?.traits || [];
+    }
+
+    function isCentral(name) {
+      return hospitalTraits(name).includes("中部醫院");
+    }
+
+    function isChain(name) {
+      return hospitalTraits(name).includes("連鎖");
+    }
+
+    function getUsage() {
+      const usage = Object.fromEntries(hospitals.map(hospital => [
+        hospital.name,
+        { phase1: 0, phase2: 0 }
+      ]));
+
+      for (const player of state.players) {
+        for (const phase of ["phase1", "phase2"]) {
+          const pick = player.picks[phase];
+          if (usage[pick]) usage[pick][phase] += 1;
+        }
+      }
+
+      return usage;
+    }
+
+    function remainingFor(hospitalName, phase) {
+      const hospital = hospitalByName.get(hospitalName);
+      if (!hospital) return 0;
+      const usage = getUsage();
+      return hospital[phase] - usage[hospitalName][phase];
+    }
+
+    function currentPlayer() {
+      return state.players[state.currentIndex];
+    }
+
+    function ensureActivePhase() {
+      const player = currentPlayer();
+      if (!player) return;
+      if (!player.fixed[state.activePhase] && !player.picks[state.activePhase]) return;
+      const alternate = otherPhase(state.activePhase);
+      if (!player.fixed[alternate] && !player.picks[alternate]) {
+        state.activePhase = alternate;
+      }
+    }
+
+    function choiceStatus(player, phase, hospital) {
+      const currentPick = player.picks[phase];
+      const opposite = player.picks[otherPhase(phase)];
+      const remaining = remainingFor(hospital.name, phase) + (currentPick === hospital.name ? 1 : 0);
+
+      if (player.fixed[phase]) return { disabled: true, reason: `${stageLabel(phase)}已綁定，不能更改。` };
+      if (remaining <= 0) return { disabled: true, reason: `${stageLabel(phase)}名額已滿。` };
+      if (player.blockedCentral && hospital.traits.includes("中部醫院")) {
+        return { disabled: true, reason: "此選手另一階已綁定中部醫院，不能再選中部醫院。" };
+      }
+      if (isCentral(opposite) && hospital.traits.includes("中部醫院")) {
+        return { disabled: true, reason: "另一階已選中部醫院，本階不能再選中部醫院。" };
+      }
+      if (isChain(opposite) && hospital.name !== opposite) {
+        return { disabled: true, reason: `另一階已選連鎖醫院「${opposite}」，本階只能選同一家。` };
+      }
+      if (hospital.traits.includes("連鎖") && opposite && opposite !== hospital.name) {
+        return { disabled: true, reason: "連鎖醫院兩階必須同一家，另一階目前已選其他醫院。" };
+      }
+      return { disabled: false, reason: "" };
+    }
+
+    function pickHospital(name) {
+      const player = currentPlayer();
+      if (!player || player.fixed[state.activePhase]) return;
+
+      const status = choiceStatus(player, state.activePhase, hospitalByName.get(name));
+      if (status.disabled) return;
+
+      player.picks[state.activePhase] = name;
+      const nextPhase = otherPhase(state.activePhase);
+      if (!player.fixed[nextPhase] && !player.picks[nextPhase]) {
+        state.activePhase = nextPhase;
+      }
+      saveState();
+      render();
+    }
+
+    function clearPhase(phase) {
+      const player = currentPlayer();
+      if (!player || player.fixed[phase]) return;
+      player.picks[phase] = "";
+      state.activePhase = phase;
+      saveState();
+      render();
+    }
+
+    function nextPlayer() {
+      const player = currentPlayer();
+      if (!player || !isComplete(player)) return;
+      if (state.currentIndex < state.players.length) {
+        state.currentIndex += 1;
+        const next = currentPlayer();
+        state.activePhase = next && !next.fixed.phase1 && !next.picks.phase1 ? "phase1" : "phase2";
+        ensureActivePhase();
+        saveState();
+        render();
+      }
+    }
+
+    function previousPlayer() {
+      if (state.currentIndex <= 0) return;
+      state.currentIndex -= 1;
+      state.activePhase = "phase1";
+      ensureActivePhase();
+      saveState();
+      render();
+    }
+
+    function resetAll() {
+      if (!confirm("確定要清除所有操作進度，回到 Excel 初始狀態嗎？")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      const fresh = loadState();
+      state.currentIndex = fresh.currentIndex;
+      state.activePhase = fresh.activePhase;
+      state.players = fresh.players;
+      render();
+    }
+
+    function clearCurrent() {
+      const player = currentPlayer();
+      if (!player) return;
+      for (const phase of ["phase1", "phase2"]) {
+        if (!player.fixed[phase]) player.picks[phase] = "";
+      }
+      state.activePhase = player.fixed.phase1 ? "phase2" : "phase1";
+      saveState();
+      render();
+    }
+
+    function renderPlayerList() {
+      els.playerCount.textContent = `${state.players.filter(isComplete).length}/${state.players.length}`;
+      els.playerList.innerHTML = "";
+
+      state.players.forEach((player, index) => {
+        const row = document.createElement("div");
+        row.className = [
+          "player-row",
+          index === state.currentIndex ? "current" : "",
+          isComplete(player) ? "done" : ""
+        ].filter(Boolean).join(" ");
+
+        row.innerHTML = `
+          <div class="rank">${index + 1}</div>
+          <div>
+            <div class="name-line">
+              <span>${player.name}</span>
+              <span class="status">${isComplete(player) ? "完成" : index === state.currentIndex ? "進行中" : "等待"}</span>
+            </div>
+            <div class="pick-line">一階：${player.picks.phase1 || "未選"}　/　二階：${player.picks.phase2 || "未選"}</div>
+          </div>
+        `;
+
+        els.playerList.appendChild(row);
+      });
+    }
+
+    function renderSlot(el, player, phase) {
+      const pick = player.picks[phase];
+      const traits = hospitalTraits(pick);
+      const isLocked = player.fixed[phase];
+      const tags = [
+        isLocked ? `<span class="tag locked">已綁定</span>` : "",
+        traits.includes("中部醫院") ? `<span class="tag central">中部醫院</span>` : "",
+        traits.includes("連鎖") ? `<span class="tag chain">連鎖</span>` : ""
+      ].join("");
+
+      el.className = [
+        "slot",
+        state.activePhase === phase ? "active" : "",
+        isLocked ? "locked" : ""
+      ].filter(Boolean).join(" ");
+      el.innerHTML = `
+        <div class="slot-top">
+          <span>${stageLabel(phase)}</span>
+          <span>${tags}</span>
+        </div>
+        <div class="slot-value">${pick || "尚未選擇"}</div>
+      `;
+      el.disabled = isLocked;
+    }
+
+    function renderCurrent() {
+      const player = currentPlayer();
+      const finishedAll = state.currentIndex >= state.players.length;
+
+      els.endState.classList.toggle("show", finishedAll);
+      els.hospitalGrid.style.display = finishedAll ? "none" : "grid";
+      els.message.style.display = finishedAll ? "none" : "block";
+      els.phase1Btn.disabled = finishedAll;
+      els.phase2Btn.disabled = finishedAll;
+      els.clearCurrentBtn.disabled = finishedAll;
+      els.nextBtn.disabled = finishedAll;
+
+      if (finishedAll) {
+        els.currentName.textContent = "完成";
+        els.turnNote.textContent = "所有選手都已選到兩階醫院。";
+        els.progressRing.style.setProperty("--turn-progress", "360deg");
+        els.progressText.textContent = "完成";
+        els.slot1.innerHTML = "";
+        els.slot2.innerHTML = "";
+        els.backBtn.disabled = state.players.length === 0;
+        return;
+      }
+
+      ensureActivePhase();
+      const completeCount = Number(Boolean(player.picks.phase1)) + Number(Boolean(player.picks.phase2));
+
+      els.currentName.textContent = player.name;
+      els.turnNote.textContent = `第 ${state.currentIndex + 1} 位，共 ${state.players.length} 位。必須兩階都完成才會換下一位。`;
+      els.progressRing.style.setProperty("--turn-progress", `${completeCount * 180}deg`);
+      els.progressText.textContent = `${completeCount}/2`;
+
+      renderSlot(els.slot1, player, "phase1");
+      renderSlot(els.slot2, player, "phase2");
+
+      els.phase1Btn.classList.toggle("active", state.activePhase === "phase1");
+      els.phase2Btn.classList.toggle("active", state.activePhase === "phase2");
+      els.phase1Btn.disabled = player.fixed.phase1;
+      els.phase2Btn.disabled = player.fixed.phase2;
+
+      if (isComplete(player)) {
+        els.message.textContent = `${player.name} 已完成兩階選填，可以前往下一位。`;
+      } else if (player.fixed[state.activePhase]) {
+        els.message.textContent = `${stageLabel(state.activePhase)}已綁定，請切換到尚未完成的階段。`;
+      } else {
+        els.message.textContent = `正在選 ${stageLabel(state.activePhase)}。灰色醫院代表名額已滿或違反特殊規則。`;
+      }
+
+      els.nextBtn.disabled = !isComplete(player);
+      els.backBtn.disabled = state.currentIndex === 0;
+      renderHospitalButtons(player);
+    }
+
+    function renderHospitalButtons(player) {
+      els.hospitalGrid.innerHTML = "";
+      for (const hospital of hospitals) {
+        const status = choiceStatus(player, state.activePhase, hospital);
+        const remaining = Math.max(0, remainingFor(hospital.name, state.activePhase));
+        const selected = player.picks[state.activePhase] === hospital.name;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = [
+          "hospital-btn",
+          hospital.traits.includes("中部醫院") ? "central" : "",
+          hospital.traits.includes("連鎖") ? "chain" : "",
+          selected ? "selected" : ""
+        ].filter(Boolean).join(" ");
+        btn.disabled = status.disabled && !selected;
+        btn.title = status.reason || `${stageLabel(state.activePhase)}剩餘 ${remaining} 名`;
+        btn.innerHTML = `
+          <span class="hospital-title">${hospital.name}</span>
+          <span class="meta">${stageLabel(state.activePhase)}剩餘 ${remaining} / 總名額 ${hospital[state.activePhase]}</span>
+          <span class="mini-tags">${hospital.traits.map(trait => `<span class="mini-tag">${trait === "連鎖" ? "連鎖" : trait}</span>`).join("")}</span>
+        `;
+        btn.addEventListener("click", () => pickHospital(hospital.name));
+        els.hospitalGrid.appendChild(btn);
+      }
+    }
+
+    function renderQuotaList() {
+      const usage = getUsage();
+      els.quotaCount.textContent = `${hospitals.length} 家`;
+      els.quotaList.innerHTML = "";
+
+      for (const hospital of hospitals) {
+        const remain1 = hospital.phase1 - usage[hospital.name].phase1;
+        const remain2 = hospital.phase2 - usage[hospital.name].phase2;
+        const row = document.createElement("div");
+        row.className = `quota-row ${remain1 <= 0 && remain2 <= 0 ? "empty" : ""}`;
+        row.innerHTML = `
+          <div>
+            <div class="quota-name">${hospital.name}</div>
+            <div class="quota-special">${hospital.traits.length ? hospital.traits.join("、") : "一般醫院"}</div>
+          </div>
+          <div class="quota-numbers">
+            <span class="quota-num ${remain1 <= 0 ? "zero" : ""}" title="第一階剩餘">一 ${Math.max(0, remain1)}</span>
+            <span class="quota-num ${remain2 <= 0 ? "zero" : ""}" title="第二階剩餘">二 ${Math.max(0, remain2)}</span>
+          </div>
+        `;
+        els.quotaList.appendChild(row);
+      }
+    }
+
+    function render() {
+      renderPlayerList();
+      renderCurrent();
+      renderQuotaList();
+      saveState();
+    }
+
+    els.phase1Btn.addEventListener("click", () => {
+      const player = currentPlayer();
+      if (player && !player.fixed.phase1) {
+        state.activePhase = "phase1";
+        saveState();
+        render();
+      }
+    });
+
+    els.phase2Btn.addEventListener("click", () => {
+      const player = currentPlayer();
+      if (player && !player.fixed.phase2) {
+        state.activePhase = "phase2";
+        saveState();
+        render();
+      }
+    });
+
+    els.slot1.addEventListener("click", () => clearPhase("phase1"));
+    els.slot2.addEventListener("click", () => clearPhase("phase2"));
+    els.nextBtn.addEventListener("click", nextPlayer);
+    els.backBtn.addEventListener("click", previousPlayer);
+    els.clearCurrentBtn.addEventListener("click", clearCurrent);
+    els.resetBtn.addEventListener("click", resetAll);
+
+    render();
+  </script>
+</body>
+</html>
